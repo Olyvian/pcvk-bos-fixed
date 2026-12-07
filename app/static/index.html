@@ -85,7 +85,7 @@
         </li>
         <li>
           <h3>Ekstrak dan standarkan fitur</h3>
-          <p>Program menghitung sembilan fitur warna dari seluruh citra. Pipeline menstandarkan nilainya menggunakan parameter dari tahap pelatihan.</p>
+          <p>Program menghitung sembilan fitur warna dari seluruh citra dan empat fitur bentuk dari kontur biji. Pipeline menstandarkan nilainya menggunakan parameter dari tahap pelatihan.</p>
         </li>
         <li>
           <h3>Klasifikasikan dan tampilkan hasil</h3>
@@ -97,12 +97,15 @@
 
     <section class="landing-section feature-explainer" id="fitur" aria-labelledby="featureHeading">
       <div>
-        <h2 id="featureHeading">9 fitur statistik RGB</h2>
-        <p>Tiga statistik dihitung untuk setiap kanal warna dari citra berukuran 256 × 256 piksel.</p>
+        <h2 id="featureHeading">9 fitur statistik RGB dan 4 fitur bentuk</h2>
+        <p>Tiga statistik dihitung untuk setiap kanal warna dari citra berukuran 256 × 256 piksel. Empat fitur bentuk dihitung dari kontur biji pada resolusi asli.</p>
         <dl>
           <div><dt>Mean</dt><dd>Rata-rata intensitas piksel.</dd></div>
           <div><dt>Std</dt><dd>Simpangan baku intensitas piksel.</dd></div>
           <div><dt>Skewness</dt><dd>Kemencengan distribusi intensitas.</dd></div>
+          <div><dt>Circularity</dt><dd>Seberapa bulat kontur biji (1 = lingkaran sempurna).</dd></div>
+          <div><dt>Aspect ratio</dt><dd>Perbandingan sisi panjang dan pendek kotak pembungkus biji.</dd></div>
+          <div><dt>Solidity</dt><dd>Perbandingan luas biji dengan luas cembungnya.</dd></div>
         </dl>
       </div>
       <table class="feature-table">

@@ -47,6 +47,10 @@ const FEATURE_LABELS = {
   B_mean: "B Mean",
   B_std: "B Std",
   B_skew: "B Skewness",
+  area_ratio: "Rasio Area",
+  circularity: "Circularity",
+  aspect_ratio: "Aspect Ratio",
+  solidity: "Solidity",
 };
 
 function renderErrorBanner() {

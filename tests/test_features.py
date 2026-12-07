@@ -15,11 +15,15 @@ def test_feature_names_count_and_rgb_order():
         "B_mean",
         "B_std",
         "B_skew",
+        "area_ratio",
+        "circularity",
+        "aspect_ratio",
+        "solidity",
     ]
     img = np.full((256, 256, 3), (20, 40, 210), dtype=np.uint8)
     img[100:156, 100:156] = (10, 20, 120)
     vec, summary, detected = extract_features(img)
-    assert vec.shape == (9,)
+    assert vec.shape == (13,)
     assert vec.dtype == np.float64
     assert np.all(np.isfinite(vec))
     assert detected is True
@@ -32,7 +36,7 @@ def test_extract_features_small_dark_bean_on_white_bg():
     cv2.ellipse(img, (320, 320), (26, 14), 15, 0, 360, (35, 50, 75), -1)
     vec, summary, detected = extract_features(img)
     assert detected is True
-    assert vec.shape == (9,)
+    assert vec.shape == (13,)
     assert summary["R_skew"] < 0.0
     assert np.all(np.isfinite(vec))
 
@@ -46,13 +50,30 @@ def test_extract_features_light_bean_on_dark_bg():
     assert np.all(np.isfinite(vec))
 
 
+def test_shape_features_distinguish_round_and_elongated_bean():
+    round_img = np.full((640, 640, 3), 245, dtype=np.uint8)
+    cv2.circle(round_img, (320, 320), 80, (35, 50, 75), -1)
+    _, round_summary, round_detected = extract_features(round_img)
+
+    long_img = np.full((640, 640, 3), 245, dtype=np.uint8)
+    cv2.ellipse(long_img, (320, 320), (120, 50), 0, 0, 360, (35, 50, 75), -1)
+    _, long_summary, long_detected = extract_features(long_img)
+
+    assert round_detected and long_detected
+    assert round_summary["circularity"] > 0.85
+    assert round_summary["aspect_ratio"] == pytest.approx(1.0, abs=0.05)
+    assert long_summary["aspect_ratio"] == pytest.approx(2.4, abs=0.15)
+    assert long_summary["circularity"] < round_summary["circularity"]
+    assert 0.0 < round_summary["solidity"] <= 1.0
+
+
 @pytest.mark.parametrize("fill_value", [0, 128, 255])
 def test_extract_features_uniform_images_fallback(fill_value: int):
     img = np.full((256, 256, 3), fill_value, dtype=np.uint8)
     vec, _, detected = extract_features(img)
     assert detected is False
-    assert vec.shape == (9,)
-    assert np.allclose(vec, [fill_value, 0.0, 0.0] * 3)
+    assert vec.shape == (13,)
+    assert np.allclose(vec, [fill_value, 0.0, 0.0] * 3 + [0.0] * 4)
 
 
 def test_extract_features_low_contrast_gradient_fallback():
@@ -64,8 +85,9 @@ def test_extract_features_low_contrast_gradient_fallback():
     img = np.stack([channel, channel, channel], axis=-1)
     vec, _, detected = extract_features(img)
     assert detected is False
-    assert vec.shape == (9,)
+    assert vec.shape == (13,)
     assert np.all(np.isfinite(vec))
+    assert np.allclose(vec[9:], 0.0)
 
 
 def test_extract_features_rejects_empty_array():

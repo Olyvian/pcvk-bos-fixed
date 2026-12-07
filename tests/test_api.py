@@ -12,9 +12,9 @@ from app.main import create_app
 from ml.features import FEATURE_NAMES
 
 
-def _write_dummy_bundle(model_path: Path, metrics_path: Path) -> None:
+def _write_dummy_bundle(model_path: Path, metrics_path: Path, n_features: int = len(FEATURE_NAMES)) -> None:
     rng = np.random.default_rng(0)
-    X = rng.normal(size=(12, 9))
+    X = rng.normal(size=(12, n_features))
     y = ["arabika"] * 4 + ["liberika"] * 4 + ["robusta"] * 4
     pipe = Pipeline([
         ("scaler", StandardScaler()),
@@ -26,8 +26,9 @@ def _write_dummy_bundle(model_path: Path, metrics_path: Path) -> None:
         {
             "pipeline": pipe,
             "classes": ["arabika", "liberika", "robusta"],
-            "feature_names": FEATURE_NAMES,
-            "best_model_name": "S1 (80:20 Linear)",
+            "feature_names": FEATURE_NAMES[:n_features],
+            "n_features": n_features,
+            "best_model_name": "S1 (80:20 Linear) [warna]",
         },
         model_path,
     )
@@ -72,7 +73,7 @@ def test_predict_valid_image_returns_probabilities_and_summary(tmp_path: Path):
 
     health = client.get("/api/health").json()
     assert health["model_loaded"] is True
-    assert health["best_model_name"] == "S1 (80:20 Linear)"
+    assert health["best_model_name"] == "S1 (80:20 Linear) [warna]"
     assert health["classes"] == ["arabika", "liberika", "robusta"]
 
     res = client.post("/api/predict", files={"file": ("bean.png", _encode_png_bytes(), "image/png")})
@@ -82,18 +83,19 @@ def test_predict_valid_image_returns_probabilities_and_summary(tmp_path: Path):
     assert 0.0 <= payload["confidence"] <= 1.0
     assert abs(sum(payload["probabilities"].values()) - 1.0) < 1e-4
     assert payload["contour_detected"] is True
-    assert payload["model_name"] == "S1 (80:20 Linear)"
-    assert set(payload["feature_summary"].keys()) == {
-        "R_mean",
-        "R_std",
-        "R_skew",
-        "G_mean",
-        "G_std",
-        "G_skew",
-        "B_mean",
-        "B_std",
-        "B_skew",
-    }
+    assert payload["model_name"] == "S1 (80:20 Linear) [warna]"
+    assert set(payload["feature_summary"].keys()) == set(FEATURE_NAMES)
+
+
+def test_predict_uses_only_model_feature_count(tmp_path: Path):
+    model_path = tmp_path / "coffee_model.joblib"
+    metrics_path = tmp_path / "metrics.json"
+    _write_dummy_bundle(model_path, metrics_path, n_features=9)
+    client = TestClient(create_app(model_path, metrics_path))
+
+    res = client.post("/api/predict", files={"file": ("bean.png", _encode_png_bytes(), "image/png")})
+    assert res.status_code == 200
+    assert res.json()["predicted_class"] in {"arabika", "liberika", "robusta"}
 
 
 def test_predict_rejects_invalid_and_oversized_files(tmp_path: Path):

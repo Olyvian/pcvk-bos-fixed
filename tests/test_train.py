@@ -5,7 +5,8 @@ import cv2
 import joblib
 import numpy as np
 import pytest
-from ml.train import discover_dataset, train_and_evaluate
+from ml.features import FEATURE_NAMES
+from ml.train import FEATURE_SETS, SCENARIOS, discover_dataset, train_and_evaluate
 
 
 def _make_synthetic_dataset(root: Path, nested: bool = False, count_per_class: int = 12) -> None:
@@ -51,13 +52,13 @@ def test_train_pipeline_compares_four_svm_scenarios_and_saves_artifacts(tmp_path
     report = train_and_evaluate(data_dir, out_dir, cv_folds=3)
 
     expected_scenarios = {
-        "S1 (80:20 Linear)",
-        "S2 (80:20 RBF)",
-        "S3 (70:30 Linear)",
-        "S4 (70:30 RBF)",
+        f"{scenario} [{feature_set}]"
+        for scenario, _, _ in SCENARIOS
+        for feature_set in FEATURE_SETS
     }
     assert set(report["models"].keys()) == expected_scenarios
     assert report["best_model"] in expected_scenarios
+    assert report["feature_set"] in FEATURE_SETS
     assert report["train_count"] + report["test_count"] == report["sample_count"]
     assert report["test_count"] > 0
     assert 0.0 <= report["accuracy"] <= 1.0
@@ -93,8 +94,9 @@ def test_train_pipeline_compares_four_svm_scenarios_and_saves_artifacts(tmp_path
 
     bundle = joblib.load(model_path)
     assert bundle["classes"] == ["arabika", "liberika", "robusta"]
-    assert len(bundle["feature_names"]) == 9
-    probs = bundle["pipeline"].predict_proba(np.zeros((1, 9)))
+    assert bundle["n_features"] in set(FEATURE_SETS.values())
+    assert bundle["feature_names"] == FEATURE_NAMES[:bundle["n_features"]]
+    probs = bundle["pipeline"].predict_proba(np.zeros((1, bundle["n_features"])))
     assert probs.shape == (1, 3)
     assert np.isclose(probs.sum(), 1.0)
 
@@ -137,5 +139,5 @@ def test_train_skips_corrupt_class_without_misaligning_classes(tmp_path: Path):
     assert len(report["confusion_matrix"]) == 2
     bundle = joblib.load(out_dir / "coffee_model.joblib")
     assert bundle["classes"] == list(bundle["pipeline"].classes_) == ["arabika", "robusta"]
-    probs = bundle["pipeline"].predict_proba(np.zeros((1, 9)))
+    probs = bundle["pipeline"].predict_proba(np.zeros((1, bundle["n_features"])))
     assert probs.shape == (1, 2)

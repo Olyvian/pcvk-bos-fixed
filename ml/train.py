@@ -1,5 +1,6 @@
 import argparse
 from collections import Counter
+import itertools
 import json
 from pathlib import Path
 import random
@@ -20,7 +21,7 @@ from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_sp
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
-from ml.features import FEATURE_NAMES, extract_features
+from ml.features import COLOR_FEATURE_COUNT, FEATURE_NAMES, extract_features
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
@@ -30,6 +31,11 @@ SCENARIOS = [
     ("S3 (70:30 Linear)", 0.30, "linear"),
     ("S4 (70:30 RBF)", 0.30, "rbf"),
 ]
+
+FEATURE_SETS = {
+    "warna": COLOR_FEATURE_COUNT,
+    "warna+bentuk": len(FEATURE_NAMES),
+}
 
 
 def discover_dataset(data_dir: Path) -> tuple[list[Path], list[str], list[str]]:
@@ -154,9 +160,12 @@ def train_and_evaluate(
     model_results: dict[str, dict] = {}
     trained_estimators: dict[str, Pipeline] = {}
 
-    for scenario_name, test_ratio, kernel in SCENARIOS:
+    for (feature_set, n_cols), (scenario_name, test_ratio, kernel) in itertools.product(
+        FEATURE_SETS.items(), SCENARIOS
+    ):
+        model_name = f"{scenario_name} [{feature_set}]"
         X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=test_ratio, stratify=y, random_state=random_state
+            X[:, :n_cols], y, test_size=test_ratio, stratify=y, random_state=random_state
         )
 
         min_train_class = min(Counter(y_train.tolist()).values())
@@ -177,8 +186,10 @@ def train_and_evaluate(
         split_label = "80:20" if test_ratio == 0.20 else "70:30"
         kernel_label = "Linear" if kernel == "linear" else "RBF"
 
-        trained_estimators[scenario_name] = estimator
-        model_results[scenario_name] = {
+        trained_estimators[model_name] = estimator
+        model_results[model_name] = {
+            "feature_set": feature_set,
+            "n_features": n_cols,
             "split_ratio": split_label,
             "kernel": kernel_label,
             "train_count": int(len(y_train)),
@@ -208,16 +219,20 @@ def train_and_evaluate(
     best_metrics = model_results[best_name]
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    best_cols = best_metrics["n_features"]
     bundle = {
         "pipeline": trained_estimators[best_name],
         "classes": classes,
-        "feature_names": FEATURE_NAMES,
+        "feature_names": FEATURE_NAMES[:best_cols],
+        "n_features": best_cols,
+        "feature_set": best_metrics["feature_set"],
         "best_model_name": best_name,
     }
     joblib.dump(bundle, output_dir / "coffee_model.joblib")
 
     report = {
         "best_model": best_name,
+        "feature_set": best_metrics["feature_set"],
         "accuracy": best_metrics["accuracy"],
         "precision_macro": best_metrics["precision_macro"],
         "recall_macro": best_metrics["recall_macro"],
@@ -235,6 +250,8 @@ def train_and_evaluate(
         "classification_report": best_metrics["classification_report"],
         "models": {
             name: {
+                "feature_set": info["feature_set"],
+                "n_features": info["n_features"],
                 "split_ratio": info["split_ratio"],
                 "kernel": info["kernel"],
                 "accuracy": info["accuracy"],

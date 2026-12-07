@@ -50,7 +50,8 @@ def test_frontend_js_guide_crop_rgb_labels_and_error_guards(tmp_path: Path):
     assert "0.56" in js
     assert "stopAutoScan" in js
     assert "AbortController" in js
-    for name in ("R_mean", "R_std", "R_skew", "G_mean", "G_std", "G_skew", "B_mean", "B_std", "B_skew"):
+    for name in ("R_mean", "R_std", "R_skew", "G_mean", "G_std", "G_skew", "B_mean", "B_std", "B_skew",
+                 "area_ratio", "circularity", "aspect_ratio", "solidity"):
         assert name in js
     assert "glcm" not in js.lower()
     classify_body = js[js.index("async function classifyBlob"):]

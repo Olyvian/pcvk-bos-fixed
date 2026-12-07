@@ -5,7 +5,7 @@ WORK_SIZE = 256
 MIN_AREA_RATIO = 0.0015
 MAX_AREA_RATIO = 0.90
 
-FEATURE_NAMES: list[str] = [
+COLOR_FEATURE_NAMES: list[str] = [
     "R_mean",
     "R_std",
     "R_skew",
@@ -17,26 +17,35 @@ FEATURE_NAMES: list[str] = [
     "B_skew",
 ]
 
+SHAPE_FEATURE_NAMES: list[str] = [
+    "area_ratio",
+    "circularity",
+    "aspect_ratio",
+    "solidity",
+]
 
-def _normalize_bgr(image_bgr: np.ndarray) -> np.ndarray:
+FEATURE_NAMES: list[str] = COLOR_FEATURE_NAMES + SHAPE_FEATURE_NAMES
+COLOR_FEATURE_COUNT = len(COLOR_FEATURE_NAMES)
+
+
+def _to_bgr(image_bgr: np.ndarray) -> np.ndarray:
     if image_bgr is None or not isinstance(image_bgr, np.ndarray) or image_bgr.size == 0:
         raise ValueError("Citra tidak boleh kosong.")
     if image_bgr.ndim == 2:
-        bgr = cv2.cvtColor(image_bgr, cv2.COLOR_GRAY2BGR)
-    elif image_bgr.ndim == 3 and image_bgr.shape[2] == 3:
-        bgr = image_bgr
-    elif image_bgr.ndim == 3 and image_bgr.shape[2] == 4:
-        bgr = cv2.cvtColor(image_bgr, cv2.COLOR_BGRA2BGR)
-    else:
-        raise ValueError("Format dimensi citra tidak didukung.")
+        return cv2.cvtColor(image_bgr, cv2.COLOR_GRAY2BGR)
+    if image_bgr.ndim == 3 and image_bgr.shape[2] == 3:
+        return image_bgr
+    if image_bgr.ndim == 3 and image_bgr.shape[2] == 4:
+        return cv2.cvtColor(image_bgr, cv2.COLOR_BGRA2BGR)
+    raise ValueError("Format dimensi citra tidak didukung.")
+
+
+def _normalize_bgr(image_bgr: np.ndarray) -> np.ndarray:
+    bgr = _to_bgr(image_bgr)
     return cv2.resize(bgr, (WORK_SIZE, WORK_SIZE), interpolation=cv2.INTER_AREA)
 
 
-def _detect_object(gray: np.ndarray) -> bool:
-    if float(gray.std()) < 2.0:
-        return False
-
-    size = gray.shape[0]
+def _largest_contour(gray: np.ndarray) -> np.ndarray | None:
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
     _, thresh = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
 
@@ -56,9 +65,19 @@ def _detect_object(gray: np.ndarray) -> bool:
 
     contours, _ = cv2.findContours(cleaned, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if not contours:
+        return None
+    return max(contours, key=cv2.contourArea)
+
+
+def _detect_object(gray: np.ndarray) -> bool:
+    if float(gray.std()) < 2.0:
         return False
 
-    largest = max(contours, key=cv2.contourArea)
+    size = gray.shape[0]
+    largest = _largest_contour(gray)
+    if largest is None:
+        return False
+
     area_ratio = cv2.contourArea(largest) / float(size * size)
     if not (MIN_AREA_RATIO <= area_ratio <= MAX_AREA_RATIO):
         return False
@@ -83,6 +102,30 @@ def _channel_stats(channel: np.ndarray) -> tuple[float, float, float]:
     return mean, std, skew
 
 
+def _shape_features(image_bgr: np.ndarray) -> np.ndarray:
+    gray = cv2.cvtColor(_to_bgr(image_bgr), cv2.COLOR_BGR2GRAY)
+    contour = _largest_contour(gray)
+    if contour is None:
+        return np.zeros(len(SHAPE_FEATURE_NAMES), dtype=np.float64)
+
+    area = float(cv2.contourArea(contour))
+    if area <= 0.0:
+        return np.zeros(len(SHAPE_FEATURE_NAMES), dtype=np.float64)
+
+    h, w = gray.shape
+    perimeter = float(cv2.arcLength(contour, True))
+    circularity = min(1.0, 4.0 * np.pi * area / (perimeter ** 2)) if perimeter > 0 else 0.0
+
+    _, (rect_w, rect_h), _ = cv2.minAreaRect(contour)
+    short_side = min(rect_w, rect_h)
+    aspect_ratio = max(rect_w, rect_h) / short_side if short_side > 0 else 0.0
+
+    hull_area = float(cv2.contourArea(cv2.convexHull(contour)))
+    solidity = min(1.0, area / hull_area) if hull_area > 0 else 0.0
+
+    return np.array([area / float(h * w), circularity, aspect_ratio, solidity], dtype=np.float64)
+
+
 def extract_features(image_bgr: np.ndarray) -> tuple[np.ndarray, dict[str, float], bool]:
     bgr = _normalize_bgr(image_bgr)
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
@@ -93,6 +136,10 @@ def extract_features(image_bgr: np.ndarray) -> tuple[np.ndarray, dict[str, float
     for ch in range(3):
         raw_feats.extend(_channel_stats(rgb[:, :, ch]))
 
-    vector = np.nan_to_num(np.array(raw_feats, dtype=np.float64), nan=0.0, posinf=0.0, neginf=0.0)
+    shape_feats = _shape_features(image_bgr) if detected else np.zeros(len(SHAPE_FEATURE_NAMES), dtype=np.float64)
+    vector = np.nan_to_num(
+        np.concatenate([np.array(raw_feats, dtype=np.float64), shape_feats]),
+        nan=0.0, posinf=0.0, neginf=0.0,
+    )
     summary = {name: round(float(val), 3) for name, val in zip(FEATURE_NAMES, vector)}
     return vector, summary, detected

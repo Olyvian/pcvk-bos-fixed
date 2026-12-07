@@ -5,11 +5,17 @@ Project ini adalah sistem pengolahan citra digital dan klasifikasi jenis biji ko
 ## Cara Kerja Singkat
 
 1. Gambar dari kamera atau upload di-resize ke ukuran standar `256x256` piksel.
-2. Sistem mengecek keberadaan objek biji kopi pada frame sebagai panduan deteksi kamera, lalu mengekstrak **9 fitur statistik RGB** langsung tanpa konversi ruang warna:
-   - **Kanal Red**: `R_mean`, `R_std`, `R_skew`
-   - **Kanal Green**: `G_mean`, `G_std`, `G_skew`
-   - **Kanal Blue**: `B_mean`, `B_std`, `B_skew`
-3. Fitur dinormalisasi dengan `StandardScaler` di dalam `Pipeline` dan diproses oleh model **SVM** (membandingkan 4 skenario pengujian: kernel **Linear** vs **RBF** pada split **80:20** dan **70:30**, dengan tuning parameter lewat **5-fold cross-validation** pada data latih).
+2. Sistem mengecek keberadaan objek biji kopi pada frame sebagai panduan deteksi kamera, lalu mengekstrak fitur:
+   - **9 fitur statistik RGB** dari seluruh citra tanpa konversi ruang warna:
+     - **Kanal Red**: `R_mean`, `R_std`, `R_skew`
+     - **Kanal Green**: `G_mean`, `G_std`, `G_skew`
+     - **Kanal Blue**: `B_mean`, `B_std`, `B_skew`
+   - **4 fitur bentuk** dari kontur biji terbesar, dihitung pada resolusi asli (hanya jika objek terdeteksi, selain itu bernilai 0):
+     - `area_ratio`: luas biji dibagi luas gambar
+     - `circularity`: `4π·luas / keliling²` (1 = lingkaran sempurna)
+     - `aspect_ratio`: sisi panjang dibagi sisi pendek kotak pembungkus minimum
+     - `solidity`: luas biji dibagi luas cembungnya
+3. Fitur dinormalisasi dengan `StandardScaler` di dalam `Pipeline` dan diproses oleh model **SVM** (membandingkan 4 skenario pengujian: kernel **Linear** vs **RBF** pada split **80:20** dan **70:30**, dengan tuning parameter lewat **5-fold cross-validation** pada data latih). Setiap skenario dijalankan untuk dua set fitur: `warna` (9 fitur) dan `warna+bentuk` (13 fitur). Model terbaik dipilih dari CV F1-macro di antara 8 kombinasi tersebut, tanpa menyentuh data test.
 
 ## Dataset dan Hasil Evaluasi
 
@@ -21,7 +27,9 @@ Dataset di folder `archive/` berisi **1.913 gambar** biji kopi (`640x640` JPEG):
 
 Seluruh **1.913 gambar (100,0%)** terdeteksi keberadaan objeknya. Pemilihan skenario terbaik ditentukan dari skor **CV F1-Macro** pada data latih tanpa menyentuh data test.
 
-### Perbandingan 4 Skenario Pengujian SVM
+> **Catatan:** Tabel di bawah ini adalah hasil sebelum fitur bentuk ditambahkan (hanya 9 fitur warna). Angka untuk perbandingan `warna` vs `warna+bentuk` belum tersedia dan harus diisi setelah training ulang dengan dataset di `archive/`. Output `metrics.json` memuat kedua set fitur.
+
+### Perbandingan 4 Skenario Pengujian SVM (9 fitur warna, sebelum penambahan bentuk)
 
 | Skenario | Split Data | Kernel | Test Accuracy | Precision | Recall | F1-Macro | AUC-ROC | CV F1-Macro | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -62,7 +70,7 @@ Project ini berjalan di **Python 3.12** (dikelola lewat `uv`) dan frontend vanil
 
 ## Struktur Folder
 
-- `ml/features.py` - Preprocessing `256x256`, deteksi keberadaan objek, dan ekstraksi 9 fitur statistik RGB.
+- `ml/features.py` - Preprocessing `256x256`, deteksi keberadaan objek, ekstraksi 9 fitur statistik RGB, dan 4 fitur bentuk.
 - `ml/train.py` - Script training dan evaluasi 4 skenario SVM (`S1` hingga `S4`).
 - `app/main.py` - Server FastAPI (`/`, `/api/health`, `/api/predict`).
 - `app/static/` - Antarmuka kamera, upload gambar, panel hasil prediksi, dan ringkasan 9 fitur RGB.

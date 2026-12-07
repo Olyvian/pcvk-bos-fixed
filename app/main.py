@@ -108,7 +108,8 @@ def create_app(
         features, summary, contour_detected = extract_features(image_bgr)
         pipeline = loaded["pipeline"]
         classes = _resolve_classes(loaded)
-        probs = pipeline.predict_proba(features.reshape(1, -1))[0]
+        n_features = loaded.get("n_features", len(features))
+        probs = pipeline.predict_proba(features[:n_features].reshape(1, -1))[0]
 
         best_idx = int(np.argmax(probs))
         probabilities = {cls_name: round(float(prob), 4) for cls_name, prob in zip(classes, probs)}
