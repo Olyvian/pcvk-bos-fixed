@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.superpowers/
+.agents/
+docs/
+archive/
+data/
+artifacts/
+.DS_Store
