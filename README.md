@@ -75,7 +75,7 @@ Project ini berjalan di **Python 3.12** (dikelola lewat `uv`) dan frontend vanil
 Pastikan `uv` sudah terpasang di mesin Anda, lalu masuk ke folder project:
 
 ```bash
-cd /Users/femasakbarfathurohim/Coolyeah/PCVK
+cd <folder-project-ini>
 ```
 
 ### 1. Install Dependencies
@@ -86,11 +86,13 @@ uv sync --dev
 
 ### 2. Training Model (Opsional)
 
-Model siap pakai tersimpan di `artifacts/coffee_model.joblib`. Jika dataset di `archive/` berubah dan ingin melatih ulang:
+Folder `archive/` (dataset) dan `artifacts/` (model) tidak ikut di repo karena ada di `.gitignore`. Setelah clone, letakkan dataset di `archive/` lalu latih model. Tanpa model, endpoint `/api/predict` mengembalikan 503:
 
 ```bash
 uv run python -m ml.train --data-dir archive --output-dir artifacts
 ```
+
+Hasil training menghasilkan `artifacts/coffee_model.joblib` dan `artifacts/metrics.json`.
 
 ### 3. Jalankan Aplikasi
 
