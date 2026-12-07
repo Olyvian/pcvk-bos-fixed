@@ -27,9 +27,24 @@ Dataset di folder `archive/` berisi **1.913 gambar** biji kopi (`640x640` JPEG):
 
 Seluruh **1.913 gambar (100,0%)** terdeteksi keberadaan objeknya. Pemilihan skenario terbaik ditentukan dari skor **CV F1-Macro** pada data latih tanpa menyentuh data test.
 
-> **Catatan:** Tabel di bawah ini adalah hasil sebelum fitur bentuk ditambahkan (hanya 9 fitur warna). Angka untuk perbandingan `warna` vs `warna+bentuk` belum tersedia dan harus diisi setelah training ulang dengan dataset di `archive/`. Output `metrics.json` memuat kedua set fitur.
+### Perbandingan 8 Skenario (4 skenario × 2 set fitur)
 
-### Perbandingan 4 Skenario Pengujian SVM (9 fitur warna, sebelum penambahan bentuk)
+Dataset: [adityaahfazh/dataset-klasifikasi-jenis-biji-kopi](https://www.kaggle.com/datasets/adityaahfazh/dataset-klasifikasi-jenis-biji-kopi) (Kaggle, lisensi MIT), 1.913 gambar. Model aktif dipilih dari CV F1-macro, tanpa menyentuh data test.
+
+| Skenario | Fitur | Test Accuracy | F1-Macro | CV F1-Macro | Overfitting gap |
+| --- | --- | --- | --- | --- | --- |
+| S1 (80:20 Linear) | warna (9) | 69,71% | 69,64% | 67,77% | 0,0125 |
+| **S2 (80:20 RBF)** | **warna (9)** | **97,91%** | **97,90%** | **97,91%** | **0,0137** (model aktif) |
+| S3 (70:30 Linear) | warna (9) | 70,91% | 70,88% | 65,64% | 0,0165 |
+| S4 (70:30 RBF) | warna (9) | 97,74% | 97,73% | 96,94% | 0,0216 |
+| S1 (80:20 Linear) | warna+bentuk (13) | 73,11% | 73,08% | 73,93% | 0,0077 |
+| S2 (80:20 RBF) | warna+bentuk (13) | 95,82% | 95,82% | 96,34% | 0,0333 |
+| S3 (70:30 Linear) | warna+bentuk (13) | 74,74% | 74,66% | 72,77% | 0,0148 |
+| S4 (70:30 RBF) | warna+bentuk (13) | 96,17% | 96,17% | 96,03% | 0,0367 |
+
+Kesimpulan: fitur bentuk membantu kernel Linear (naik sekitar 3–4 poin), tetapi menurunkan kernel RBF sekitar 1–2 poin. Model aktif tetap `S2 (80:20 RBF) [warna]`. Hasil ini tidak mendukung hipotesis bahwa bentuk meningkatkan akurasi model aktif.
+
+### Hasil sebelumnya (9 fitur warna, sebelum penambahan bentuk)
 
 | Skenario | Split Data | Kernel | Test Accuracy | Precision | Recall | F1-Macro | AUC-ROC | CV F1-Macro | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
