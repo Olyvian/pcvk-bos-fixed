@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from urllib.parse import quote
 import cv2
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
@@ -7,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 import joblib
 import numpy as np
 from ml.features import extract_features
+from ml.histograms import SAMPLES_PER_CLASS, VALID_MODES, select_class_samples
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp", "image/bmp"}
@@ -14,6 +16,7 @@ ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 
 DEFAULT_MODEL_PATH = Path("artifacts/coffee_model.joblib")
 DEFAULT_METRICS_PATH = Path("artifacts/metrics.json")
+DEFAULT_DATA_DIR = Path("archive")
 DEFAULT_STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
@@ -39,14 +42,40 @@ def _resolve_classes(loaded: dict) -> list[str]:
     return [str(c) for c in loaded.get("classes", [])]
 
 
+def _has_live_dataset(data_dir: Path) -> bool:
+    if not data_dir.is_dir():
+        return False
+    class_dirs = 0
+    for child in data_dir.iterdir():
+        if child.name.startswith(".") or not child.is_dir():
+            continue
+        if any(p.is_file() and p.suffix.lower() in ALLOWED_SUFFIXES for p in child.rglob("*")):
+            class_dirs += 1
+            if class_dirs >= 2:
+                return True
+    return False
+
+
+def _attach_dataset_urls(payload: dict) -> dict:
+    for cls_entry in payload.get("classes", []):
+        for sample in cls_entry.get("samples", []):
+            rel = sample.pop("relative_path", None)
+            if rel:
+                sample["image_url"] = f"/api/dataset-image/{quote(rel, safe='/')}"
+    return payload
+
+
 def create_app(
     model_path: Path = DEFAULT_MODEL_PATH,
     metrics_path: Path = DEFAULT_METRICS_PATH,
     static_dir: Path = DEFAULT_STATIC_DIR,
+    data_dir: Path = DEFAULT_DATA_DIR,
+    histograms_path: Path | None = None,
 ) -> FastAPI:
     api = FastAPI(title="Klasifikasi Jenis Biji Kopi", version="0.1.0")
     bundle, metrics = _read_artifacts(model_path, metrics_path)
     state = {"bundle": bundle, "metrics": metrics}
+    resolved_histograms_path = histograms_path if histograms_path is not None else static_dir / "sample-histograms.json"
 
     def _ensure_loaded() -> dict | None:
         if state["bundle"] is None and model_path.is_file():
@@ -121,6 +150,54 @@ def create_app(
             "feature_summary": summary,
             "model_name": loaded.get("best_model_name"),
         }
+
+    @api.get("/api/sample-histograms")
+    def sample_histograms(mode: str = "representative", seed: int | None = None) -> dict:
+        if mode not in VALID_MODES:
+            raise HTTPException(status_code=400, detail="Parameter mode harus 'representative' atau 'random'.")
+
+        random_available = _has_live_dataset(data_dir)
+        if mode == "representative":
+            if resolved_histograms_path.is_file():
+                data = json.loads(resolved_histograms_path.read_text(encoding="utf-8"))
+                data["random_available"] = random_available
+                return data
+            if random_available:
+                try:
+                    data = _attach_dataset_urls(
+                        select_class_samples(data_dir, per_class=SAMPLES_PER_CLASS, mode="representative")
+                    )
+                except ValueError as exc:
+                    raise HTTPException(status_code=503, detail=str(exc)) from exc
+                data["random_available"] = True
+                return data
+            raise HTTPException(status_code=503, detail="Data histogram sampel belum tersedia.")
+
+        if not random_available:
+            raise HTTPException(status_code=503, detail="Dataset lokal tidak tersedia untuk pengambilan sampel acak.")
+        try:
+            data = _attach_dataset_urls(
+                select_class_samples(data_dir, per_class=SAMPLES_PER_CLASS, mode="random", seed=seed)
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        data["random_available"] = True
+        return data
+
+    @api.get("/api/dataset-image/{rel_path:path}")
+    def dataset_image(rel_path: str) -> FileResponse:
+        if not data_dir.is_dir():
+            raise HTTPException(status_code=404, detail="Gambar sampel tidak ditemukan.")
+        root = data_dir.resolve()
+        target = (root / rel_path).resolve()
+        if (
+            not target.is_relative_to(root)
+            or not target.is_file()
+            or target.suffix.lower() not in ALLOWED_SUFFIXES
+            or any(part.startswith(".") for part in target.relative_to(root).parts)
+        ):
+            raise HTTPException(status_code=404, detail="Gambar sampel tidak ditemukan.")
+        return FileResponse(target)
 
     return api
 

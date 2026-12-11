@@ -13,6 +13,7 @@
       <nav class="site-nav" aria-label="Navigasi utama">
         <a href="#jenis-kopi">Jenis kopi</a>
         <a href="#dataset">Dataset</a>
+        <a href="#grafik-sampel">Grafik RGB</a>
         <a href="#cara-kerja">Cara kerja</a>
         <a href="#fitur">Fitur RGB</a>
         <a href="#referensi">Referensi</a>
@@ -70,6 +71,59 @@
           <tbody id="datasetRows"></tbody>
         </table>
       </div>
+    </section>
+
+    <section class="landing-section histogram-section" id="grafik-sampel" aria-labelledby="histogramHeading">
+      <div class="histogram-head">
+        <h2 id="histogramHeading">Grafik distribusi warna RGB per jenis kopi</h2>
+        <p class="histogram-intro">
+          Tiga grafik garis di bawah membandingkan 3 gambar sampel dataset pada tiap jenis kopi (3 grafik × 3 sampel) berukuran standar 256 × 256 piksel. Sumbu X menunjukkan kode intensitas warna (0–255) dan sumbu Y menunjukkan jumlah pikselnya.
+        </p>
+      </div>
+
+      <div class="histogram-controls">
+        <div
+          class="histogram-toolbar"
+          id="histogramToolbar"
+          role="toolbar"
+          focusgroup="toolbar wrap"
+          aria-label="Pengaturan grafik distribusi warna RGB"
+          aria-controls="histogramGrid"
+        >
+          <div class="toolbar-group" role="group" aria-label="Kanal warna RGB">
+            <button type="button" class="toolbar-btn" data-channel="rgb" aria-pressed="true">Rata-rata RGB</button>
+            <button type="button" class="toolbar-btn" data-channel="r" aria-pressed="false">Red (R)</button>
+            <button type="button" class="toolbar-btn" data-channel="g" aria-pressed="false">Green (G)</button>
+            <button type="button" class="toolbar-btn" data-channel="b" aria-pressed="false">Blue (B)</button>
+          </div>
+
+          <span class="toolbar-sep" role="separator" aria-orientation="vertical"></span>
+
+          <div class="toolbar-group" role="group" aria-label="Skala sumbu Y">
+            <button type="button" class="toolbar-btn" data-scale="linear" aria-pressed="true">Linear</button>
+            <button type="button" class="toolbar-btn" data-scale="log" aria-pressed="false">Logaritmik</button>
+          </div>
+
+          <span class="toolbar-sep" id="sampleModeSep" role="separator" aria-orientation="vertical" hidden></span>
+
+          <div class="toolbar-group" id="sampleModeGroup" role="group" aria-label="Pilihan sampel dataset" hidden>
+            <button type="button" class="toolbar-btn" id="btnSampleRepresentative" aria-pressed="true">Sampel Utama</button>
+            <button type="button" class="toolbar-btn" id="btnSampleRandom">Acak 3 Sampel</button>
+          </div>
+        </div>
+
+        <div class="bin-inspector">
+          <label for="histogramBinRange">Periksa kode warna (0–255)</label>
+          <div class="bin-inspector-row">
+            <input id="histogramBinRange" type="range" min="0" max="255" value="225" step="1">
+            <span id="histogramBinSwatch" class="bin-swatch" aria-hidden="true"></span>
+            <output id="histogramBinValue" for="histogramBinRange" class="bin-output">225</output>
+          </div>
+        </div>
+      </div>
+
+      <p id="histogramStatus" class="muted-note histogram-status" role="status">Memuat grafik distribusi warna 3 sampel per jenis kopi…</p>
+      <div id="histogramGrid" class="histogram-grid" hidden></div>
     </section>
 
     <section class="landing-section" id="cara-kerja" aria-labelledby="workflowHeading">

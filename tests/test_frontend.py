@@ -56,3 +56,35 @@ def test_frontend_js_guide_crop_rgb_labels_and_error_guards(tmp_path: Path):
     assert "glcm" not in js.lower()
     classify_body = js[js.index("async function classifyBlob"):]
     assert classify_body.index("if (!res.ok)") < classify_body.index("updatePreview(blob)")
+
+
+def test_frontend_sample_histogram_charts_structure_and_accessibility(tmp_path: Path):
+    client = TestClient(create_app(tmp_path / "m.joblib", tmp_path / "m.json"))
+    html = client.get("/").text
+    css = client.get("/static/styles.css").text
+    js = client.get("/static/app.js").text
+
+    assert 'href="#grafik-sampel"' in html
+    assert 'id="grafik-sampel"' in html
+    assert 'role="toolbar"' in html
+    assert 'focusgroup="toolbar wrap"' in html
+    for ch in ("rgb", "r", "g", "b"):
+        assert f'data-channel="{ch}"' in html
+    for scale in ("linear", "log"):
+        assert f'data-scale="{scale}"' in html
+    assert 'id="histogramBinRange"' in html
+    assert 'min="0"' in html and 'max="255"' in html
+    assert 'id="histogramGrid"' in html
+
+    assert "container-type: inline-size" in css
+    assert "@container" in css
+    assert '[aria-pressed="true"]' in css
+    assert "forced-colors: active" in css
+    assert "@media (hover: hover)" in css
+    assert "@media (prefers-reduced-motion: no-preference)" in css
+
+    assert "/api/sample-histograms" in js
+    assert "http://www.w3.org/2000/svg" in js
+    assert "focusGroup" in js
+    assert "Math.log10" in js
+

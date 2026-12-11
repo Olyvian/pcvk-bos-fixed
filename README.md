@@ -86,9 +86,10 @@ Project ini berjalan di **Python 3.12** (dikelola lewat `uv`) dan frontend vanil
 ## Struktur Folder
 
 - `ml/features.py` - Preprocessing `256x256`, deteksi keberadaan objek, ekstraksi 9 fitur statistik RGB, dan 4 fitur bentuk.
+- `ml/histograms.py` - Ekstraksi histogram intensitas warna RGB (`0–255`) untuk 3 sampel per jenis kopi (representatif & acak) beserta generator aset awal.
 - `ml/train.py` - Script training dan evaluasi 4 skenario SVM (`S1` hingga `S4`).
-- `app/main.py` - Server FastAPI (`/`, `/api/health`, `/api/predict`).
-- `app/static/` - Antarmuka kamera, upload gambar, panel hasil prediksi, dan ringkasan 9 fitur RGB.
+- `app/main.py` - Server FastAPI (`/`, `/api/health`, `/api/predict`, `/api/sample-histograms`, `/api/dataset-image/{rel_path}`).
+- `app/static/` - Antarmuka kamera, upload gambar, 3 grafik garis histogram RGB (3×3 sampel), panel hasil prediksi, dan ringkasan fitur.
 - `archive/` - Dataset gambar per kelas (`arabika`, `liberika`, `robusta`).
 - `artifacts/` - Output model terlatih (`coffee_model.joblib`) dan metrik (`metrics.json`).
 - `tests/` - Automated test untuk fitur, training, API, dan frontend.
