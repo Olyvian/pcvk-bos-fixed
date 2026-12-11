@@ -147,3 +147,92 @@ def test_predict_uses_pipeline_classes_lazy_load_and_fallback_contour(tmp_path: 
     assert payload["contour_detected"] is False
     assert list(payload["probabilities"].keys()) == ["arabika", "liberika", "robusta"]
     assert payload["predicted_class"] in {"arabika", "liberika", "robusta"}
+
+
+def _write_mini_dataset(root: Path, per_class: int = 4) -> None:
+    colors = {"arabika": (35, 65, 110), "liberika": (55, 85, 140), "robusta": (25, 40, 75)}
+    for cls_name, bgr in colors.items():
+        cls_dir = root / cls_name
+        cls_dir.mkdir(parents=True, exist_ok=True)
+        for idx in range(per_class):
+            img = np.full((128, 128, 3), 235, dtype=np.uint8)
+            cv2.ellipse(img, (64, 64), (20, 12), idx * 15, 0, 360, bgr, -1)
+            cv2.imwrite(str(cls_dir / f"{cls_name}_{idx + 1}.jpg"), img)
+
+
+def test_sample_histograms_serves_precomputed_and_random_modes(tmp_path: Path):
+    data_dir = tmp_path / "archive"
+    _write_mini_dataset(data_dir, per_class=4)
+    hist_path = tmp_path / "sample-histograms.json"
+    hist_path.write_text(
+        '{"mode":"representative","per_class":3,"image_size":256,"pixel_count":65536,"bins":256,"classes":['
+        '{"name":"arabika","similarity":0.99,"samples":[{"filename":"a1.jpg","image_url":"/static/samples/arabika-1.jpg","histograms":{"r":[0],"g":[0],"b":[0]},"stats":{"R_mean":230.0}}]}'
+        "]}",
+        encoding="utf-8",
+    )
+
+    client = TestClient(
+        create_app(
+            tmp_path / "missing.joblib",
+            tmp_path / "missing.json",
+            data_dir=data_dir,
+            histograms_path=hist_path,
+        )
+    )
+
+    rep_res = client.get("/api/sample-histograms")
+    assert rep_res.status_code == 200
+    rep = rep_res.json()
+    assert rep["mode"] == "representative"
+    assert rep["random_available"] is True
+    assert rep["classes"][0]["name"] == "arabika"
+
+    rnd_res = client.get("/api/sample-histograms?mode=random&seed=5")
+    assert rnd_res.status_code == 200
+    rnd = rnd_res.json()
+    assert rnd["mode"] == "random"
+    assert rnd["random_available"] is True
+    assert [c["name"] for c in rnd["classes"]] == ["arabika", "liberika", "robusta"]
+    for cls_entry in rnd["classes"]:
+        assert len(cls_entry["samples"]) == 3
+        for sample in cls_entry["samples"]:
+            assert len(sample["histograms"]["r"]) == 256
+            assert sample["image_url"].startswith("/api/dataset-image/")
+
+    img_url = rnd["classes"][0]["samples"][0]["image_url"]
+    img_res = client.get(img_url)
+    assert img_res.status_code == 200
+    assert img_res.headers["content-type"].startswith("image/")
+
+    bad_mode = client.get("/api/sample-histograms?mode=other")
+    assert bad_mode.status_code == 400
+
+
+def test_sample_histograms_without_dataset_and_path_traversal_guard(tmp_path: Path):
+    secret = tmp_path / "secret.txt"
+    secret.write_text("top-secret", encoding="utf-8")
+    data_dir = tmp_path / "archive"
+    data_dir.mkdir()
+
+    client = TestClient(
+        create_app(
+            tmp_path / "missing.joblib",
+            tmp_path / "missing.json",
+            data_dir=tmp_path / "no-such-dir",
+            histograms_path=tmp_path / "missing-hist.json",
+        )
+    )
+    assert client.get("/api/sample-histograms").status_code == 503
+    assert client.get("/api/sample-histograms?mode=random").status_code == 503
+
+    client_with_dir = TestClient(
+        create_app(
+            tmp_path / "missing.joblib",
+            tmp_path / "missing.json",
+            data_dir=data_dir,
+            histograms_path=tmp_path / "missing-hist.json",
+        )
+    )
+    assert client_with_dir.get("/api/dataset-image/../secret.txt").status_code == 404
+    assert client_with_dir.get("/api/dataset-image/%2e%2e/secret.txt").status_code == 404
+
