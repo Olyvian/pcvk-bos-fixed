@@ -91,7 +91,7 @@ Project ini berjalan di **Python 3.12** (dikelola lewat `uv`) dan frontend vanil
 - `app/main.py` - Server FastAPI (`/`, `/api/health`, `/api/predict`, `/api/sample-histograms`, `/api/dataset-image/{rel_path}`).
 - `app/static/` - Antarmuka kamera, upload gambar, 3 grafik garis histogram RGB (3×3 sampel), panel hasil prediksi, dan ringkasan fitur.
 - `archive/` - Dataset gambar per kelas (`arabika`, `liberika`, `robusta`).
-- `artifacts/` - Output model terlatih (`coffee_model.joblib`) dan metrik (`metrics.json`).
+- `artifacts/` - Model terlatih (`coffee_model.joblib`) dan metrik (`metrics.json`), ikut di repo.
 - `tests/` - Automated test untuk fitur, training, API, dan frontend.
 
 ## Cara Menjalankan Project
@@ -110,13 +110,13 @@ uv sync --dev
 
 ### 2. Training Model (Opsional)
 
-Folder `archive/` (dataset) dan `artifacts/` (model) tidak ikut di repo karena ada di `.gitignore`. Setelah clone, letakkan dataset di `archive/` lalu latih model. Tanpa model, endpoint `/api/predict` mengembalikan 503:
+Folder `archive/` (dataset) tidak ikut di repo karena ada di `.gitignore`. Model terlatih sudah ikut di `artifacts/`, jadi aplikasi langsung jalan tanpa training. Untuk melatih ulang, letakkan dataset di `archive/` lalu jalankan:
 
 ```bash
 uv run python -m ml.train --data-dir archive --output-dir artifacts
 ```
 
-Hasil training menghasilkan `artifacts/coffee_model.joblib` dan `artifacts/metrics.json`.
+Hasil training menimpa `artifacts/coffee_model.joblib` dan `artifacts/metrics.json`.
 
 ### 3. Jalankan Aplikasi
 
